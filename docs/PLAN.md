@@ -4,10 +4,10 @@ Vertical slices, in order. Each slice: code + tests, CI green, committed to `mai
 checkbox ticked here. Don't start a slice until the previous one's acceptance criteria pass.
 
 ## 1. Scaffold + signaling + join by code
-- [ ] Vite + TS strict + Babylon; ESLint/Prettier; Vitest; Playwright; GitHub Actions CI.
-- [ ] `worker/` Cloudflare Worker + Durable Object (per room), `wrangler dev` script; TURN credential endpoint (stub OK locally).
-- [ ] Lobby UI: create room (generate code) / join by code; URL `/#/room/<CODE>`.
-- [ ] WebRTC mesh with `sync` + `pose` data channels; capacity cap 8 (`ROOM_FULL`).
+- [x] Vite + TS strict + Babylon; ESLint/Prettier; Vitest; Playwright; GitHub Actions CI.
+- [x] `worker/` Cloudflare Worker + Durable Object (per room), `wrangler dev` script; TURN credential endpoint (stub OK locally).
+- [x] Lobby UI: create room (generate code) / join by code; URL `/#/room/<CODE>`.
+- [x] WebRTC mesh with `sync` + `pose` data channels; capacity cap 8 (`ROOM_FULL`).
 - **Accept**: Playwright opens 3 contexts in one room, all see each other in a peer list; 9th context rejected.
 
 ## 2. Scene, desktop movement, avatars
