@@ -64,6 +64,13 @@ export const SCHEMA = {
   invertY: bool('personal', 'Invert Y', false),
   cameraMode: oneOf('personal', 'Camera', 'first', ['first', 'third'] as const),
   eyeHeight: num('personal', 'Desktop eye height (m)', 1.65, 1, 2.2, 0.01),
+  // Personal: drawing
+  drawColor: color('personal', 'Default draw color', '#3b82f6'),
+  drawThickness: oneOf('personal', 'Default thickness', 'medium', [
+    'thin',
+    'medium',
+    'thick',
+  ] as const),
   // Personal: voice
   inputGain: num('personal', 'Mic gain', 1, 0, 3, 0.05),
   voiceThreshold: num('personal', 'Voice activation threshold', 0.02, 0.002, 0.2, 0.001),
