@@ -19,10 +19,10 @@ checkbox ticked here. Don't start a slice until the previous one's acceptance cr
 - **Accept**: two contexts see each other's avatar move; unit tests for pose codec.
 
 ## 3. Proximity voice
-- [ ] Mic capture, audio tracks over mesh, Web Audio graph per peer (gain + HRTF panner).
-- [ ] Falloff function (linear/inverse/exponential) — unit tested.
-- [ ] Speaking detection, speaking icon, out-of-range greyed icon + HUD list.
-- [ ] Mute toggle, push-to-talk.
+- [x] Mic capture, audio tracks over mesh, Web Audio graph per peer (gain + HRTF panner).
+- [x] Falloff function (linear/inverse/exponential) — unit tested.
+- [x] Speaking detection, speaking icon, out-of-range greyed icon + HUD list.
+- [x] Mute toggle, push-to-talk.
 - **Accept**: with fake media, E2E asserts gain≈1 near, 0 beyond silence radius, and indicator state flips.
 
 ## 4. Shapes, lines, arrows + persistence

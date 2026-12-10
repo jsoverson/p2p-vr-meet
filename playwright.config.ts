@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { writeToneWav } from './e2e/fixtures';
 
 // Dedicated ports so E2E never attaches to a dev server from this or another project.
 const WEB_PORT = 5199;
@@ -25,7 +26,14 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         launchOptions: {
           // Expose real host candidates instead of mDNS names so contexts in one browser can connect.
-          args: ['--disable-features=WebRtcHideLocalIpsWithMdns'],
+          args: [
+            '--disable-features=WebRtcHideLocalIpsWithMdns',
+            // Fake mic that plays a looping tone, granted without a prompt.
+            '--use-fake-device-for-media-stream',
+            '--use-fake-ui-for-media-stream',
+            `--use-file-for-fake-audio-capture=${writeToneWav()}`,
+            '--autoplay-policy=no-user-gesture-required',
+          ],
         },
       },
     },
