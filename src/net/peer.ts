@@ -62,6 +62,10 @@ export const createPeer = ({
   };
 
   pc.onnegotiationneeded = async () => {
+    // Both sides create the negotiated channels, so both want to offer at once. The polite side
+    // waits for the impolite side's first offer instead of racing it; the browser re-checks
+    // negotiation-needed once signaling returns to stable, so nothing is lost.
+    if (polite && !pc.remoteDescription) return;
     try {
       makingOffer = true;
       await pc.setLocalDescription();
