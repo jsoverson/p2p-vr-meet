@@ -1,25 +1,26 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
-import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
-import { gridLines } from '../core/environment';
 
 export type EnvironmentOptions = { readonly roomSize: number; readonly showGrid: boolean };
 
 const SKY_TOP = new Color3(0.53, 0.68, 0.86);
 const SKY_HORIZON = new Color3(0.86, 0.9, 0.94);
 const FLOOR = new Color3(0.36, 0.38, 0.42);
-const GRID = new Color4(0.75, 0.78, 0.82, 1);
+const GRID = new Color3(0.62, 0.65, 0.7);
 const WALL = new Color3(0.6, 0.75, 0.95);
 const WALL_HEIGHT = 2.5;
 const WALL_THICKNESS = 0.05;
 const GRID_SPACING = 1;
+const GRID_TEXTURE = 256;
+const GRID_LINE_PX = 4;
 
 /** Unlit gradient sky dome via vertex colors: one draw call, no texture. */
 const createSky = (scene: Scene, radius: number) => {
@@ -75,31 +76,40 @@ export const createEnvironment = (scene: Scene, { roomSize, showGrid }: Environm
 
   const floor = CreateGround('floor', { width: roomSize, height: roomSize }, scene);
   const floorMat = new StandardMaterial('floor', scene);
-  floorMat.diffuseColor = FLOOR;
   floorMat.specularColor = Color3.Black();
+  if (showGrid) {
+    // One grid cell per texel tile, repeated across the floor: one draw call, mipmapped.
+    const tex = new DynamicTexture(
+      'grid',
+      { width: GRID_TEXTURE, height: GRID_TEXTURE },
+      scene,
+      true,
+    );
+    const ctx = tex.getContext();
+    ctx.fillStyle = FLOOR.toHexString();
+    ctx.fillRect(0, 0, GRID_TEXTURE, GRID_TEXTURE);
+    ctx.fillStyle = GRID.toHexString();
+    ctx.fillRect(0, 0, GRID_TEXTURE, GRID_LINE_PX);
+    ctx.fillRect(0, 0, GRID_LINE_PX, GRID_TEXTURE);
+    tex.update(true);
+    tex.wrapU = Texture.WRAP_ADDRESSMODE;
+    tex.wrapV = Texture.WRAP_ADDRESSMODE;
+    tex.uScale = roomSize / GRID_SPACING;
+    tex.vScale = roomSize / GRID_SPACING;
+    tex.anisotropicFilteringLevel = 8;
+    floorMat.diffuseTexture = tex;
+  } else {
+    floorMat.diffuseColor = FLOOR;
+  }
   floor.material = floorMat;
-
-  const grid = CreateLineSystem(
-    'grid',
-    {
-      lines: gridLines(roomSize, GRID_SPACING).map(([a, b]) => [
-        new Vector3(a[0], 0.005, a[2]),
-        new Vector3(b[0], 0.005, b[2]),
-      ]),
-    },
-    scene,
-  );
-  grid.color = new Color3(GRID.r, GRID.g, GRID.b);
-  grid.isPickable = false;
-  grid.isVisible = showGrid;
 
   const sky = createSky(scene, Math.max(200, roomSize * 4));
   const walls = createWalls(scene, roomSize);
 
-  for (const m of [floor, grid, sky, walls]) m.freezeWorldMatrix();
+  for (const m of [floor, sky, walls]) m.freezeWorldMatrix();
 
   return {
     floor,
-    dispose: () => [floor, grid, sky, walls].forEach((m) => m.dispose(false, true)),
+    dispose: () => [floor, sky, walls].forEach((m) => m.dispose(false, true)),
   };
 };

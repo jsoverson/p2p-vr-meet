@@ -15,10 +15,11 @@ import {
   sampleInto,
   type SnapshotBuffer,
 } from '../core/interpolate';
-import { intentFromKeys, look, step, type Body } from '../core/movement';
+import { clampToRoom, intentFromKeys, look, step, type Body } from '../core/movement';
 import type { Profile } from '../core/avatarLook';
 import type { Locomotion, Pose } from '../core/pose';
 import type { Settings } from '../core/settings';
+import type { Indicator } from '../core/voiceView';
 
 /** Holds an avatar that may be (re)loading; a newer load wins. */
 type AvatarSlot = {
@@ -30,6 +31,7 @@ type AvatarSlot = {
 
 type Remote = AvatarSlot & {
   readonly name: string;
+  indicator: Indicator;
   snapshots: SnapshotBuffer;
   readonly sample: ReturnType<typeof createSample>;
 };
@@ -46,6 +48,7 @@ export type WorldDebug = {
     readonly loaded: boolean;
     readonly avatar: string | null;
     readonly pos: readonly number[] | null;
+    readonly indicator: Indicator;
   }>;
 };
 
@@ -56,6 +59,19 @@ export type World = {
   pushRemotePose(id: string, pose: Pose): void;
   /** Current local pose; `seq` is supplied by the sender. */
   localPose(seq: number): Pose;
+  /** Runs after movement and interpolation each frame. Returns an unsubscribe function. */
+  onFrame(cb: (dt: number) => void): () => void;
+  /** Local head position (meters, Babylon coordinates) and view yaw: the audio listener. */
+  listener(): { readonly pos: readonly [number, number, number]; readonly yaw: number };
+  /** Visits each remote with an interpolated head position and speaking level. No allocation. */
+  forEachRemote(
+    cb: (id: string, name: string, head: readonly [number, number, number], level: number) => void,
+  ): void;
+  setIndicator(id: string, state: Indicator): void;
+  /** 0..1, sent in pose packets. */
+  setLocalSpeaking(level: number): void;
+  /** Moves the local body; used by tests and later by teleport locomotion. */
+  teleport(x: number, z: number): void;
   debug(): WorldDebug;
   dispose(): void;
 };
@@ -87,6 +103,8 @@ export const createWorld = ({ canvas, settings, profile, name }: WorldOptions): 
 
   const camera = new UniversalCamera('camera', Vector3.Zero(), scene);
   camera.minZ = 0.05;
+  // Tight far plane for depth precision; the sky dome is drawn at infinite distance.
+  camera.maxZ = 1000;
   camera.inputs.clear();
   const cameraRot = new Quaternion();
   camera.rotationQuaternion = cameraRot;
@@ -100,6 +118,10 @@ export const createWorld = ({ canvas, settings, profile, name }: WorldOptions): 
   };
   let locomotion: Locomotion = 'idle';
   let cameraMode = settings.cameraMode;
+  let localSpeaking = 0;
+  const frameListeners = new Set<(dt: number) => void>();
+  const listenerPos: [number, number, number] = [0, 0, 0];
+  const listenerView = { pos: listenerPos as readonly [number, number, number], yaw: 0 };
 
   const loadInto = (
     slot: AvatarSlot,
@@ -206,6 +228,12 @@ export const createWorld = ({ canvas, settings, profile, name }: WorldOptions): 
       const [x, y, z] = r.sample.rootPos;
       if (r.avatar) placeAvatar(r.avatar, x, y, z, r.sample.rootYaw);
     }
+
+    listenerPos[0] = body.pos[0];
+    listenerPos[1] = body.pos[1] + settings.eyeHeight;
+    listenerPos[2] = body.pos[2];
+    listenerView.yaw = body.yaw;
+    for (const cb of frameListeners) cb(dt);
   });
 
   const onResize = () => engine.resize();
@@ -223,6 +251,7 @@ export const createWorld = ({ canvas, settings, profile, name }: WorldOptions): 
         profile: null,
         generation: 0,
         weights: IDLE_WEIGHTS,
+        indicator: 'none',
         snapshots: [],
         sample: createSample(),
       });
@@ -251,8 +280,30 @@ export const createWorld = ({ canvas, settings, profile, name }: WorldOptions): 
       },
       hands: null,
       locomotion,
-      speaking: 0,
+      speaking: localSpeaking,
     }),
+    onFrame: (cb) => {
+      frameListeners.add(cb);
+      return () => frameListeners.delete(cb);
+    },
+    listener: () => listenerView,
+    forEachRemote: (cb) => {
+      for (const [id, r] of remotes) {
+        if (r.snapshots.length) cb(id, r.name, r.sample.headPos, r.sample.speaking);
+      }
+    },
+    setIndicator: (id, state) => {
+      const r = remotes.get(id);
+      if (!r) return;
+      r.indicator = state;
+      r.avatar?.setIndicator(state, performance.now() / 1000);
+    },
+    setLocalSpeaking: (level) => {
+      localSpeaking = level;
+    },
+    teleport: (x, z) => {
+      body = { ...body, pos: clampToRoom([x, body.pos[1], z], settings.roomSize) };
+    },
     debug: () => ({
       local: { pos: [...body.pos], yaw: body.yaw, camera: cameraMode },
       remotes: [...remotes].map(([id, r]) => ({
@@ -261,6 +312,7 @@ export const createWorld = ({ canvas, settings, profile, name }: WorldOptions): 
         loaded: r.avatar !== null,
         avatar: r.avatar?.profile.avatar ?? null,
         pos: r.avatar ? vec(r.avatar.root.position) : null,
+        indicator: r.indicator,
       })),
     }),
     dispose: () => {
