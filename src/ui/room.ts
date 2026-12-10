@@ -2,13 +2,19 @@ import { ERROR_TEXT, type SessionStatus } from '../core/session';
 import type { PeerView } from '../net/mesh';
 import { joinRoom, type Session, type SessionView } from '../net/session';
 import { h } from './dom';
+import { profileFromSettings } from '../core/avatarLook';
+import type { Settings } from '../core/settings';
+import { createPresence, type Presence } from '../net/presence';
+import type { World } from '../scene/world';
 
 export type RoomOptions = {
   readonly code: string;
   readonly name: string;
+  readonly settings: Settings;
   readonly origin: string;
   readonly navigate: (hash: string) => void;
   readonly onSession: (session: Session | null) => void;
+  readonly onWorld: (world: World | null) => void;
 };
 
 const statusText = (s: SessionStatus): string => {
@@ -58,21 +64,28 @@ export const mountRoom = (root: HTMLElement, opts: RoomOptions) => {
 
   let disposed = false;
   let session: Session | null = null;
-  let disposeScene: (() => void) | null = null;
+  let world: World | null = null;
+  let presence: Presence | null = null;
 
-  void import('../scene/createScene').then(({ createScene }) => {
-    if (!disposed) disposeScene = createScene(canvas);
-  });
-
-  void joinRoom({
-    origin: opts.origin,
-    roomCode: opts.code,
-    sessionId: crypto.randomUUID(),
-    name: opts.name,
-    onChange: (v) => {
-      if (!disposed) render(v);
-    },
-  }).then((s) => {
+  // The scene loads first so the presence layer has a world to feed when peers connect.
+  void import('../scene/world').then(async ({ createWorld }) => {
+    if (disposed) return;
+    const profile = profileFromSettings(opts.settings);
+    world = createWorld({ canvas, settings: opts.settings, profile, name: opts.name });
+    opts.onWorld(world);
+    presence = createPresence(world, profile);
+    const p = presence;
+    const s = await joinRoom({
+      origin: opts.origin,
+      roomCode: opts.code,
+      sessionId: crypto.randomUUID(),
+      name: opts.name,
+      onChange: (v) => {
+        if (!disposed) render(v);
+      },
+      onPeerAdded: (peer) => p.attach(peer),
+      onPeerRemoved: (id) => p.detach(id),
+    });
     if (disposed) return s.leave();
     session = s;
     opts.onSession(s);
@@ -81,8 +94,10 @@ export const mountRoom = (root: HTMLElement, opts: RoomOptions) => {
   return () => {
     disposed = true;
     session?.leave();
+    presence?.dispose();
+    world?.dispose();
     opts.onSession(null);
-    disposeScene?.();
+    opts.onWorld(null);
     root.replaceChildren();
   };
 };

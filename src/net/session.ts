@@ -1,5 +1,6 @@
 import { initialStatus, nextStatus, type SessionStatus } from '../core/session';
 import { createMesh, type PeerView } from './mesh';
+import type { Peer } from './peer';
 import { connectSignaling, signalingUrl } from './signaling';
 
 export type SessionView = { readonly status: SessionStatus; readonly peers: readonly PeerView[] };
@@ -10,6 +11,8 @@ export type SessionOptions = {
   readonly sessionId: string;
   readonly name: string;
   readonly onChange: (view: SessionView) => void;
+  readonly onPeerAdded?: (peer: Peer) => void;
+  readonly onPeerRemoved?: (sessionId: string) => void;
 };
 
 export type Session = { readonly view: () => SessionView; readonly leave: () => void };
@@ -31,6 +34,8 @@ export const joinRoom = async ({
   sessionId,
   name,
   onChange,
+  onPeerAdded,
+  onPeerRemoved,
 }: SessionOptions): Promise<Session> => {
   const iceServers = await fetchIceServers(origin);
   let view: SessionView = { status: initialStatus, peers: [] };
@@ -73,6 +78,8 @@ export const joinRoom = async ({
     iceServers,
     sendSignal: signaling.send,
     onChange: (peers) => update({ peers }),
+    ...(onPeerAdded && { onPeerAdded }),
+    ...(onPeerRemoved && { onPeerRemoved }),
   });
 
   return {

@@ -1,20 +1,28 @@
 import { parseRoute } from './core/route';
+import { sanitizeName } from './core/protocol';
+import type { Settings } from './core/settings';
 import type { Session } from './net/session';
+import type { World } from './scene/world';
+import { loadSettings, saveSettings } from './settingsStore';
 import { mountLobby } from './ui/lobby';
 import { mountRoom } from './ui/room';
 
-const NAME_KEY = 'p2pvr.displayName';
 const root = document.getElementById('app')!;
 const origin = import.meta.env.VITE_SIGNAL_ORIGIN || location.origin;
 
-const loadName = () => localStorage.getItem(NAME_KEY) ?? '';
-const saveName = (name: string) => localStorage.setItem(NAME_KEY, name.trim());
 const navigate = (hash: string) => {
   location.hash = hash;
 };
 
+let settings: Settings = loadSettings();
 let session: Session | null = null;
+let world: World | null = null;
 let dispose: () => void = () => {};
+
+const onSettings = (s: Settings) => {
+  settings = s;
+  saveSettings(s);
+};
 
 const mount = () => {
   dispose();
@@ -23,14 +31,18 @@ const mount = () => {
     route.name === 'room'
       ? mountRoom(root, {
           code: route.code,
-          name: loadName(),
+          name: sanitizeName(settings.displayName),
+          settings,
           origin,
           navigate,
           onSession: (s) => {
             session = s;
           },
+          onWorld: (w) => {
+            world = w;
+          },
         })
-      : mountLobby(root, { name: loadName(), onName: saveName, navigate });
+      : mountLobby(root, { settings, onSettings, navigate });
 };
 
 window.addEventListener('hashchange', mount);
@@ -42,6 +54,8 @@ if (import.meta.env.DEV) {
     __app: {
       route: () => parseRoute(location.hash),
       session: () => session?.view() ?? null,
+      world: () => world?.debug() ?? null,
+      settings: () => settings,
     },
   });
 }

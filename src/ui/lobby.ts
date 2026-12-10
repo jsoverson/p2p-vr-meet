@@ -1,24 +1,65 @@
 import { generateRoomCode, isValidRoomCode, normalizeRoomCode } from '../core/roomCode';
 import { roomHash } from '../core/route';
+import { isSuit } from '../core/avatarLook';
+import { AVATARS, SCHEMA, withSetting, type AvatarId, type Settings } from '../core/settings';
 import { h } from './dom';
 
 export type LobbyOptions = {
-  readonly name: string;
-  readonly onName: (name: string) => void;
+  readonly settings: Settings;
+  readonly onSettings: (s: Settings) => void;
   readonly navigate: (hash: string) => void;
 };
 
 const randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 
-export const mountLobby = (root: HTMLElement, { name, onName, navigate }: LobbyOptions) => {
+const avatarLabel = (id: AvatarId) => id.replace('_', ' ').replace(/(\D)(\d)/, '$1 $2');
+
+type ColorKey = 'colorSkin' | 'colorShirt' | 'colorPants' | 'colorHair';
+const COLOR_KEYS: readonly ColorKey[] = ['colorSkin', 'colorShirt', 'colorPants', 'colorHair'];
+
+export const mountLobby = (root: HTMLElement, { settings, onSettings, navigate }: LobbyOptions) => {
+  let current = settings;
+  const update = (next: Settings) => {
+    current = next;
+    onSettings(next);
+    refresh();
+  };
+
   const nameInput = h('input', {
     'data-testid': 'name',
     placeholder: 'Display name',
-    maxlength: '32',
+    maxlength: String(SCHEMA.displayName.maxLength),
     autocomplete: 'nickname',
   }) as HTMLInputElement;
-  nameInput.value = name;
-  nameInput.addEventListener('change', () => onName(nameInput.value));
+  nameInput.value = current.displayName;
+  nameInput.addEventListener('change', () =>
+    update(withSetting(current, 'displayName', nameInput.value.trim())),
+  );
+
+  const avatarSelect = h(
+    'select',
+    { 'data-testid': 'avatar' },
+    ...AVATARS.map((id) => h('option', { value: id }, avatarLabel(id))),
+  ) as HTMLSelectElement;
+  avatarSelect.value = current.avatar;
+  avatarSelect.addEventListener('change', () =>
+    update(withSetting(current, 'avatar', avatarSelect.value as AvatarId)),
+  );
+
+  const colorInputs = COLOR_KEYS.map((key) => {
+    const input = h('input', { type: 'color', 'data-testid': key }) as HTMLInputElement;
+    input.value = current[key];
+    input.addEventListener('input', () => update(withSetting(current, key, input.value)));
+    const label = h('label', { class: 'color' }, input, h('span', {}, SCHEMA[key].label));
+    return { key, label };
+  });
+
+  const refresh = () => {
+    // Suits have no separate pants material.
+    for (const { key, label } of colorInputs)
+      label.hidden = key === 'colorPants' && isSuit(current.avatar);
+  };
+  refresh();
 
   const codeInput = h('input', {
     'data-testid': 'join-code',
@@ -28,7 +69,7 @@ export const mountLobby = (root: HTMLElement, { name, onName, navigate }: LobbyO
   const error = h('div', { class: 'error', 'data-testid': 'lobby-error', role: 'alert' });
 
   const go = (code: string) => {
-    onName(nameInput.value);
+    update(withSetting(current, 'displayName', nameInput.value.trim()));
     navigate(roomHash(code));
   };
 
@@ -47,6 +88,8 @@ export const mountLobby = (root: HTMLElement, { name, onName, navigate }: LobbyO
       { class: 'lobby', onsubmit: (e) => e.preventDefault() },
       h('h1', {}, 'p2p-vr-meet'),
       nameInput,
+      h('div', { class: 'row' }, avatarSelect),
+      h('div', { class: 'colors' }, ...colorInputs.map((c) => c.label)),
       h(
         'button',
         {

@@ -8,6 +8,9 @@ export type MeshOptions = {
   readonly iceServers: readonly RTCIceServer[];
   readonly sendSignal: (msg: SignalMessage) => void;
   readonly onChange: (peers: readonly PeerView[]) => void;
+  /** Called once per peer connection, before negotiation, so channel handlers can attach. */
+  readonly onPeerAdded?: (peer: Peer) => void;
+  readonly onPeerRemoved?: (sessionId: string) => void;
 };
 
 export type Mesh = {
@@ -19,7 +22,14 @@ export type Mesh = {
 };
 
 /** Full mesh: one Peer per remote session. */
-export const createMesh = ({ selfId, iceServers, sendSignal, onChange }: MeshOptions): Mesh => {
+export const createMesh = ({
+  selfId,
+  iceServers,
+  sendSignal,
+  onChange,
+  onPeerAdded,
+  onPeerRemoved,
+}: MeshOptions): Mesh => {
   const conns = new Map<string, Peer>();
   let views: ReadonlyMap<string, PeerView> = new Map();
 
@@ -34,8 +44,12 @@ export const createMesh = ({ selfId, iceServers, sendSignal, onChange }: MeshOpt
   };
 
   const remove = (sessionId: string) => {
-    conns.get(sessionId)?.close();
-    conns.delete(sessionId);
+    const peer = conns.get(sessionId);
+    if (peer) {
+      peer.close();
+      conns.delete(sessionId);
+      onPeerRemoved?.(sessionId);
+    }
     if (!views.has(sessionId)) return;
     const next = new Map(views);
     next.delete(sessionId);
@@ -53,6 +67,7 @@ export const createMesh = ({ selfId, iceServers, sendSignal, onChange }: MeshOpt
         onState: (s) => setState(info.sessionId, s),
       });
       conns.set(info.sessionId, peer);
+      onPeerAdded?.(peer);
       publish(new Map(views).set(info.sessionId, { ...info, state: 'connecting' }));
     },
     remove,
