@@ -1,11 +1,24 @@
 /**
  * Framing for the reliable `sync` data channel: one tag byte, then the payload.
- * Slice 4 adds Yjs update and awareness frames alongside `profile`.
+ * Each consumer handles its own tag and ignores the rest.
  */
 import type { Profile } from './avatarLook';
 import { SCHEMA, coerce } from './settings';
 
 export const FRAME_PROFILE = 1;
+/** y-protocols sync message (step 1, step 2 or update). */
+export const FRAME_YJS = 2;
+/** y-protocols awareness update. */
+export const FRAME_AWARENESS = 3;
+
+export const frameTag = (buf: ArrayBuffer): number | undefined => new Uint8Array(buf)[0];
+
+export const tagged = (tag: number, payload: Uint8Array): ArrayBuffer => {
+  const out = new Uint8Array(payload.length + 1);
+  out[0] = tag;
+  out.set(payload, 1);
+  return out.buffer;
+};
 const MAX_PROFILE_BYTES = 1024;
 
 export type SyncFrame = { readonly kind: 'profile'; readonly profile: Profile };
