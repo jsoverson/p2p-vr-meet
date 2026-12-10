@@ -3,7 +3,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createEnvironment } from './environment';
 import { createAvatar, type Avatar } from './avatar';
 import { IDLE_WEIGHTS, blendToward, type Weights } from '../core/animBlend';
@@ -53,6 +53,9 @@ export type WorldDebug = {
 };
 
 export type World = {
+  readonly scene: Scene;
+  readonly camera: UniversalCamera;
+  readonly canvas: HTMLCanvasElement;
   addRemote(id: string, name: string): void;
   removeRemote(id: string): void;
   setRemoteProfile(id: string, profile: Profile): void;
@@ -70,6 +73,10 @@ export type World = {
   setIndicator(id: string, state: Indicator): void;
   /** 0..1, sent in pose packets. */
   setLocalSpeaking(level: number): void;
+  /** CSS-pixel position of a world point on the canvas. */
+  project(x: number, y: number, z: number): { x: number; y: number };
+  /** Sets view yaw and pitch (radians); for tests. */
+  setView(yaw: number, pitch: number): void;
   /** Moves the local body; used by tests and later by teleport locomotion. */
   teleport(x: number, z: number): void;
   debug(): WorldDebug;
@@ -243,6 +250,9 @@ export const createWorld = ({ canvas, settings, profile, name }: WorldOptions): 
   const vec = (v: Vector3) => [v.x, v.y, v.z];
 
   return {
+    scene,
+    camera,
+    canvas,
     addRemote: (id, remoteName) => {
       if (remotes.has(id)) return;
       remotes.set(id, {
@@ -300,6 +310,19 @@ export const createWorld = ({ canvas, settings, profile, name }: WorldOptions): 
     },
     setLocalSpeaking: (level) => {
       localSpeaking = level;
+    },
+    project: (x, y, z) => {
+      const p = Vector3.Project(
+        new Vector3(x, y, z),
+        Matrix.Identity(),
+        scene.getTransformMatrix(),
+        camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()),
+      );
+      const scale = canvas.clientWidth / engine.getRenderWidth();
+      return { x: p.x * scale, y: p.y * scale };
+    },
+    setView: (yaw, pitch) => {
+      body = { ...body, yaw, pitch };
     },
     teleport: (x, z) => {
       body = { ...body, pos: clampToRoom([x, body.pos[1], z], settings.roomSize) };
