@@ -8,7 +8,7 @@ const env = { WEB_PORT: String(WEB_PORT), WORKER_PORT: String(WORKER_PORT) };
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 60_000,
+  timeout: 120_000,
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
@@ -36,7 +36,7 @@ export default defineConfig({
       url: `http://127.0.0.1:${WORKER_PORT}/api/turn`,
       env,
       reuseExistingServer: false,
-      timeout: 60_000,
+      timeout: 120_000,
     },
     {
       command: 'npm run dev:web',

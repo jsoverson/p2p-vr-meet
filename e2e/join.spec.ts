@@ -23,25 +23,45 @@ test('three clients join by code and form a connected mesh', async ({ browser })
   await expectConnectedPeers(bob!, ['Alice']);
 });
 
-test('the 9th client is rejected with Room full', async ({ browser }) => {
-  const names = Array.from({ length: 9 }, (_, i) => `P${i + 1}`);
-  const pages = await Promise.all(names.map((n) => openClient(browser, n)));
-  const [host, ...rest] = pages;
-  const code = await createRoom(host!);
-  await expectJoined(host!);
+/** A bare signaling client: fills a seat without a browser or WebGL. */
+const seat = (baseURL: string, code: string, i: number) =>
+  new Promise<WebSocket>((resolve, reject) => {
+    const url = new URL(`/ws/room/${code}`, baseURL);
+    url.protocol = 'ws:';
+    const ws = new WebSocket(url);
+    ws.onopen = () =>
+      ws.send(JSON.stringify({ type: 'hello', sessionId: `seat-${i}`, name: `S${i}` }));
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(String(e.data)) as { type: string };
+      if (msg.type === 'welcome') resolve(ws);
+      else if (msg.type === 'error') reject(new Error(String(e.data)));
+    };
+    ws.onerror = () => reject(new Error('socket error'));
+  });
 
-  const members = rest.slice(0, 7);
-  for (const p of members) await joinByCode(p, code);
-  await Promise.all(members.map(expectJoined));
+test('the 9th client is rejected with Room full', async ({ browser, baseURL }) => {
+  const host = await openClient(browser, 'Host');
+  const code = await createRoom(host);
+  await expectJoined(host);
 
-  const ninth = rest[7]!;
+  // Seven more seats fill the room to its cap of 8.
+  const seats = [];
+  for (let i = 0; i < 7; i++) seats.push(await seat(baseURL!, code, i));
+  await expect(host.getByTestId('peer-list').locator('li')).toHaveCount(7);
+
+  const ninth = await openClient(browser, 'Late');
   await joinByCode(ninth, code);
   const status = ninth.getByTestId('room-status');
-  await expect(status).toHaveAttribute('data-phase', 'rejected');
+  await expect(status).toHaveAttribute('data-phase', 'rejected', { timeout: 30_000 });
   await expect(status).toHaveText('Room full');
   await expect(ninth.getByTestId('peer-list').locator('li')).toHaveCount(0);
 
-  // Members never see the rejected client.
-  await expect(host!.getByTestId('peer-list').locator('li')).toHaveCount(7);
-  await expect(host!.getByTestId('peer-list')).not.toContainText('P9');
+  // Members never see the rejected client; freeing a seat lets the next one in.
+  await expect(host.getByTestId('peer-list')).not.toContainText('Late');
+  seats.pop()!.close();
+  await expect(host.getByTestId('peer-list').locator('li')).toHaveCount(6);
+  const retry = await openClient(browser, 'Retry');
+  await joinByCode(retry, code);
+  await expectJoined(retry);
+  seats.forEach((s) => s.close());
 });

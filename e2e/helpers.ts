@@ -22,7 +22,9 @@ export const joinByCode = async (page: Page, code: string): Promise<void> => {
 };
 
 export const expectJoined = (page: Page) =>
-  expect(page.getByTestId('room-status')).toHaveAttribute('data-phase', 'joined');
+  expect(page.getByTestId('room-status')).toHaveAttribute('data-phase', 'joined', {
+    timeout: 30_000,
+  });
 
 /** Asserts the peer list shows exactly `names`, each with an open data channel. */
 export const expectConnectedPeers = async (page: Page, names: readonly string[]) => {

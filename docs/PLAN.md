@@ -11,11 +11,11 @@ checkbox ticked here. Don't start a slice until the previous one's acceptance cr
 - **Accept**: Playwright opens 3 contexts in one room, all see each other in a peer list; 9th context rejected.
 
 ## 2. Scene, desktop movement, avatars
-- [ ] Grid floor, skybox, bounds walls.
-- [ ] Load avatar GLBs, normalize scale, Idle/Walk/Run state machine, name tags.
-- [ ] Desktop controls: WASD, Shift, right-drag mouse-look, V camera toggle, bounds collision.
-- [ ] Pose channel binary encode/decode @20 Hz + interpolation of remote avatars.
-- [ ] Avatar picker + recolor (Skin/Shirt/Pants/Hair; Suit's `Black`), saved per device.
+- [x] Grid floor, skybox, bounds walls.
+- [x] Load avatar GLBs, normalize scale, Idle/Walk/Run state machine, name tags.
+- [x] Desktop controls: WASD, Shift, right-drag mouse-look, V camera toggle, bounds collision.
+- [x] Pose channel binary encode/decode @20 Hz + interpolation of remote avatars.
+- [x] Avatar picker + recolor (Skin/Shirt/Pants/Hair; Suit's `Black`), saved per device.
 - **Accept**: two contexts see each other's avatar move; unit tests for pose codec.
 
 ## 3. Proximity voice
