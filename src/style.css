@@ -119,3 +119,50 @@ select {
 .hud button[data-muted='true'] {
   color: #ff8a80;
 }
+.toolbar {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.55);
+  max-width: calc(100vw - 16rem);
+}
+.toolbar .group {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+.toolbar .group[hidden],
+.toolbar [hidden] {
+  display: none;
+}
+.toolbar button,
+.toolbar select {
+  padding: 0.3rem 0.55rem;
+  font-size: 0.85rem;
+  flex: none;
+}
+.toolbar button.active {
+  outline: 2px solid #facc15;
+}
+.toolbar .swatch {
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border-radius: 50%;
+}
+.toolbar input[type='color'] {
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+}
+.toolbar .depth {
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}

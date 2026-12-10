@@ -2,8 +2,8 @@ import { parseRoute } from './core/route';
 import { sanitizeName } from './core/protocol';
 import type { Settings } from './core/settings';
 import type { Session } from './net/session';
-import type { World } from './scene/world';
-import type { Voice } from './audio/voice';
+import type { Runtime } from './ui/room';
+import { snapshot } from './core/roomDoc';
 import { loadSettings, saveSettings } from './settingsStore';
 import { mountLobby } from './ui/lobby';
 import { mountRoom } from './ui/room';
@@ -17,7 +17,7 @@ const navigate = (hash: string) => {
 
 let settings: Settings = loadSettings();
 let session: Session | null = null;
-let runtime: { world: World; voice: Voice } | null = null;
+let runtime: Runtime | null = null;
 let dispose: () => void = () => {};
 
 const onSettings = (s: Settings) => {
@@ -58,6 +58,12 @@ if (import.meta.env.DEV) {
       world: () => runtime?.world.debug() ?? null,
       voice: () => runtime?.voice.debug() ?? null,
       teleport: (x: number, z: number) => runtime?.world.teleport(x, z),
+      setView: (yaw: number, pitch: number) => runtime?.world.setView(yaw, pitch),
+      doc: () => (runtime ? snapshot(runtime.doc) : null),
+      rendered: () => runtime?.content.rendered() ?? null,
+      tools: () => runtime?.tools.state() ?? null,
+      /** CSS-pixel position of a world point on the canvas, for driving clicks in E2E. */
+      project: (x: number, y: number, z: number) => runtime?.world.project(x, y, z) ?? null,
       settings: () => settings,
     },
   });
