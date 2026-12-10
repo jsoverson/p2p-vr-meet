@@ -26,11 +26,11 @@ checkbox ticked here. Don't start a slice until the previous one's acceptance cr
 - **Accept**: with fake media, E2E asserts gain≈1 near, 0 beyond silence radius, and indicator state flips.
 
 ## 4. Shapes, lines, arrows + persistence
-- [ ] Y.Doc schema (`SPEC.md` §5), custom Yjs provider over `sync` channel, `y-indexeddb`.
-- [ ] Desktop toolbar: shapes, line on depth plane (wheel), arrows A→B, select gizmo, color/thickness, delete.
-- [ ] Arrows re-route when endpoints move; delete cascades arrows of a deleted shape.
-- [ ] Soft lock via awareness (outline in holder color).
-- [ ] Export / import JSON.
+- [x] Y.Doc schema (`SPEC.md` §5), custom Yjs provider over `sync` channel, `y-indexeddb`.
+- [x] Desktop toolbar: shapes, line on depth plane (wheel), arrows A→B, select gizmo, color/thickness, delete.
+- [x] Arrows re-route when endpoints move; delete cascades arrows of a deleted shape.
+- [x] Soft lock via awareness (outline in holder color).
+- [x] Export / import JSON.
 - **Accept**: E2E — A draws, B sees; both leave; A rejoins alone and sees content; B rejoins with offline edits and they merge.
 
 ## 5. VR / AR + arm IK
