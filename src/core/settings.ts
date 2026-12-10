@@ -64,9 +64,22 @@ export const SCHEMA = {
   invertY: bool('personal', 'Invert Y', false),
   cameraMode: oneOf('personal', 'Camera', 'first', ['first', 'third'] as const),
   eyeHeight: num('personal', 'Desktop eye height (m)', 1.65, 1, 2.2, 0.01),
+  // Personal: voice
+  inputGain: num('personal', 'Mic gain', 1, 0, 3, 0.05),
+  voiceThreshold: num('personal', 'Voice activation threshold', 0.02, 0.002, 0.2, 0.001),
+  pushToTalk: bool('personal', 'Push to talk', false),
+  pushToTalkKey: str('personal', 'Push-to-talk key', 'Space', 32),
+  showOutOfRangeHud: bool('personal', 'Show out-of-range talkers', true),
   // Room
   roomSize: num('room', 'Room size (m)', 30, 10, 100, 1),
   showGrid: bool('room', 'Grid', true),
+  fullVolumeRadius: num('room', 'Full-volume radius (m)', 2, 0, 20, 0.5),
+  silenceRadius: num('room', 'Silence radius (m)', 10, 1, 50, 0.5),
+  falloffCurve: oneOf('room', 'Falloff curve', 'linear', [
+    'linear',
+    'inverse',
+    'exponential',
+  ] as const),
 } as const satisfies Record<string, SettingDef>;
 
 export type Schema = typeof SCHEMA;

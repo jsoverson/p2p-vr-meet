@@ -16,7 +16,13 @@ describe('schema', () => {
   });
 
   it('splits keys by scope', () => {
-    expect(keysInScope('room')).toEqual(['roomSize', 'showGrid']);
+    expect(keysInScope('room')).toEqual([
+      'roomSize',
+      'showGrid',
+      'fullVolumeRadius',
+      'silenceRadius',
+      'falloffCurve',
+    ]);
     expect(keysInScope('personal')).toContain('mouseSensitivity');
   });
 });
