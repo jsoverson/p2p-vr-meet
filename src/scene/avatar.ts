@@ -15,6 +15,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { avatarScale, hexToRgb, materialColors, type Profile } from '../core/avatarLook';
 import type { Weights } from '../core/animBlend';
 import type { Locomotion } from '../core/pose';
+import type { Indicator } from '../core/voiceView';
 import { EYE_TO_HEIGHT } from '../core/avatarLook';
 
 registerBuiltInLoaders();
@@ -23,6 +24,10 @@ const CLIPS: Readonly<Record<Locomotion, string>> = { idle: 'Idle', walk: 'Walk'
 const TAG_WIDTH = 0.9;
 const TAG_HEIGHT = 0.22;
 const TAG_GAP = 0.18;
+const ICON_SIZE = 0.28;
+const ICON_GAP = 0.22;
+const PULSE_HZ = 1.5;
+const PULSE_AMOUNT = 0.15;
 
 /** One container per avatar model, shared by every instance of it. */
 const containers = new Map<string, Promise<{ container: AssetContainer; height: number }>>();
@@ -83,11 +88,73 @@ const createNameTag = (scene: Scene, name: string, parent: TransformNode, height
   return plane;
 };
 
+/** Speaker glyph; `active` adds sound waves, otherwise it is grey with a slash (out of range). */
+const drawSpeaker = (ctx: CanvasRenderingContext2D, active: boolean) => {
+  const color = active ? '#4ade80' : '#9ca3af';
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.beginPath();
+  ctx.arc(64, 64, 60, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(30, 50);
+  ctx.lineTo(46, 50);
+  ctx.lineTo(66, 32);
+  ctx.lineTo(66, 96);
+  ctx.lineTo(46, 78);
+  ctx.lineTo(30, 78);
+  ctx.closePath();
+  ctx.fill();
+  if (active) {
+    for (const r of [18, 32]) {
+      ctx.beginPath();
+      ctx.arc(70, 64, r, -Math.PI / 4, Math.PI / 4);
+      ctx.stroke();
+    }
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(26, 26);
+    ctx.lineTo(102, 102);
+    ctx.stroke();
+  }
+};
+
+/** Two shared icon materials per scene: speaking and out-of-range. */
+const iconMaterials = new Map<string, Record<'speaking' | 'out-of-range', StandardMaterial>>();
+const getIconMaterials = (scene: Scene) => {
+  let mats = iconMaterials.get(scene.uid);
+  if (!mats) {
+    const make = (active: boolean) => {
+      const tex = new DynamicTexture('speaker', { width: 128, height: 128 }, scene, true);
+      tex.hasAlpha = true;
+      drawSpeaker(tex.getContext() as unknown as CanvasRenderingContext2D, active);
+      tex.update(true);
+      const mat = new StandardMaterial(active ? 'speaking' : 'out-of-range', scene);
+      mat.diffuseTexture = tex;
+      mat.emissiveColor = Color3.White();
+      mat.disableLighting = true;
+      mat.useAlphaFromDiffuseTexture = true;
+      mat.backFaceCulling = false;
+      return mat;
+    };
+    mats = { speaking: make(true), 'out-of-range': make(false) };
+    iconMaterials.set(scene.uid, mats);
+    scene.onDisposeObservable.addOnce(() => iconMaterials.delete(scene.uid));
+  }
+  return mats;
+};
+
 export type Avatar = {
   readonly root: TransformNode;
   readonly profile: Profile;
   setWeights(w: Weights): void;
   setVisible(visible: boolean): void;
+  /** Speaking icon state; `timeSeconds` drives the pulse. */
+  setIndicator(state: Indicator, timeSeconds: number): void;
   dispose(): void;
 };
 
@@ -133,12 +200,30 @@ export const createAvatar = async (
   }
 
   const tag = createNameTag(scene, name, root, eyeHeight / EYE_TO_HEIGHT);
+  const icons = getIconMaterials(scene);
+  const icon = CreatePlane('speaker', { size: ICON_SIZE }, scene);
+  icon.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  icon.isPickable = false;
+  icon.parent = root;
+  icon.position.y = tag.position.y + ICON_GAP;
+  icon.setEnabled(false);
+  let indicator: Indicator = 'none';
 
   return {
     root,
     profile,
     setWeights: (w) => {
       for (const [loco, g] of clips) g.weight = w[loco];
+    },
+    setIndicator: (state, t) => {
+      if (state !== indicator) {
+        indicator = state;
+        icon.setEnabled(state !== 'none');
+        if (state !== 'none') icon.material = icons[state];
+      }
+      if (state === 'speaking')
+        icon.scaling.setAll(1 + PULSE_AMOUNT * Math.sin(t * PULSE_HZ * Math.PI * 2));
+      else if (state === 'out-of-range') icon.scaling.setAll(1);
     },
     setVisible: (visible) => {
       root.setEnabled(visible);

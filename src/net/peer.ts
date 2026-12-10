@@ -15,6 +15,10 @@ export type Peer = {
   readonly sync: RTCDataChannel;
   readonly pose: RTCDataChannel;
   readonly handleSignal: (msg: RelayedSignal) => Promise<void>;
+  /** Sends a local track. Renegotiates through perfect negotiation if already connected. */
+  readonly addTrack: (track: MediaStreamTrack, stream: MediaStream) => void;
+  /** Subscribes to remote media; called once per remote track. */
+  readonly onRemoteTrack: (cb: (track: MediaStreamTrack, stream: MediaStream) => void) => void;
   readonly close: () => void;
 };
 
@@ -133,11 +137,23 @@ export const createPeer = ({
   const handleSignal = (msg: RelayedSignal): Promise<void> =>
     (queue = queue.then(() => processSignal(msg)));
 
+  const trackListeners: Array<(track: MediaStreamTrack, stream: MediaStream) => void> = [];
+  pc.ontrack = ({ track, streams }) => {
+    const stream = streams[0] ?? new MediaStream([track]);
+    for (const cb of trackListeners) cb(track, stream);
+  };
+
   return {
     info: remote,
     sync,
     pose,
     handleSignal,
+    addTrack: (track, stream) => {
+      if (!closed) pc.addTrack(track, stream);
+    },
+    onRemoteTrack: (cb) => {
+      trackListeners.push(cb);
+    },
     close: () => {
       closed = true;
       sync.close();
